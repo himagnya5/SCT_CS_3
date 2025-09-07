@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Password Strength Checker</title>
+  <style>
+    :root{
+      --bg:#0f1724;
+      --card:#111827;
+      --muted:#9ca3af;
+      --pass: #16a34a;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    body{
+      margin:0;
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background:linear-gradient(180deg,#0b1220 0%, #111827 100%);
+      color:#e6eef8;
+      padding:24px;
+    }
+
+    .card{
+      width:720px;
+      max-width:100%;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:12px;
+      padding:28px;
+      box-shadow: 0 8px 30px rgba(2,6,23,0.6);
+    }
+
+    h1{ margin:0 0 16px 0; font-size:20px; letter-spacing:0.6px; }
+    .row { display:flex; gap:20px; align-items:flex-start; }
+    .left { flex:1 1 42%; }
+    .right { flex:1 1 58%; }
+
+    input[type="password"]{
+      width:100%;
+      font-size:16px;
+      padding:12px 14px;
+      border-radius:10px;
+      border:1px solid rgba(255,255,255,0.06);
+      background:transparent;
+      color:inherit;
+      outline:none;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.02);
+    }
+
+    .meter {
+      margin-top:12px;
+      height:14px;
+      width:100%;
+      background:rgba(255,255,255,0.04);
+      border-radius:10px;
+      overflow:hidden;
+      border:1px solid rgba(0,0,0,0.25);
+    }
+    .meter > .bar {
+      height:100%;
+      width:0%;
+      transition: width 260ms ease, background-color 260ms ease;
+      background: linear-gradient(90deg,#ef4444,#f59e0b,#16a34a); /* gradient; actual color set via JS classes */
+    }
+    .status {
+      margin-top:12px;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:12px;
+      font-size:14px;
+      color:var(--muted);
+    }
+    .criteria { margin-top:14px; padding-left:0; list-style:none; display:grid; gap:8px; }
+    .criteria li {
+      display:flex; align-items:center; gap:10px; font-size:14px;
+      color:var(--muted);
+    }
+    .criteria li.pass { color:var(--pass); }
+    .criteria li.fail  { color:var(--muted); opacity:0.8; }
+
+    .dot {
+      display:inline-flex;
+      width:18px;height:18px;border-radius:6px;
+      align-items:center;justify-content:center;
+      font-weight:700;color:#0b1220;font-size:12px;
+      background:#111827;
+      box-shadow: inset 0 -1px 0 rgba(0,0,0,0.4);
+    }
+    .dot.pass { background:var(--pass); color:white; }
+    .dot.fail { background:rgba(255,255,255,0.03); color:var(--muted); }
+
+    .suggestions { margin-top:12px; font-size:13px; color:var(--muted); }
+    .small { font-size:12px; color:rgba(255,255,255,0.6); margin-top:8px; }
+
+    /* bar colors (applied by JS) */
+    .bar.very-weak { background: linear-gradient(90deg, #ef4444, #ef4444); }
+    .bar.weak { background: linear-gradient(90deg, #ef4444, #f59e0b); }
+    .bar.medium { background: linear-gradient(90deg, #f59e0b, #f59e0b); }
+    .bar.strong { background: linear-gradient(90deg,#f59e0b,#16a34a); }
+    .bar.very-strong { background: linear-gradient(90deg,#16a34a,#16a34a); }
+
+    .footer { margin-top:18px; font-size:12px; color:var(--muted); }
+    button.copyBtn{
+      background:transparent;border:1px solid rgba(255,255,255,0.06); color:var(--muted);
+      padding:6px 10px;border-radius:8px; cursor:pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="card" role="main" aria-labelledby="title">
+    <h1 id="title">Password Strength Checker</h1>
+    <div class="row">
+      <div class="left">
+        <label for="password" class="small">Enter new password</label>
+        <input id="password" type="password" placeholder="Type a password to evaluate" autocomplete="new-password" />
+        <div class="meter" aria-hidden="true"><div id="meterBar" class="bar"></div></div>
+
+        <div class="status">
+          <div>Strength: <strong id="strengthLabel">Very Weak</strong></div>
+          <div><span id="scorePct">0%</span></div>
+        </div>
+
+        <ul class="criteria" id="criteriaList" aria-live="polite">
+          <li id="c_length" class="fail"><span class="dot fail">—</span> Minimum length <strong>12</strong> (8 = OK)</li>
+          <li id="c_lower" class="fail"><span class="dot fail">—</span> Lowercase letter (a–z)</li>
+          <li id="c_upper" class="fail"><span class="dot fail">—</span> Uppercase letter (A–Z)</li>
+          <li id="c_number" class="fail"><span class="dot fail">—</span> Number (0–9)</li>
+          <li id="c_special" class="fail"><span class="dot fail">—</span> Special character (!@#$%...)</li>
+        </ul>
+
+        <div class="suggestions" id="suggestions"></div>
+        <div class="small footer">Algorithm: length + presence of lowercase/uppercase/number/special; penalties for common words or repeated characters.</div>
+      </div>
+
+      <div class="right">
+        <h2 style="margin-top:0">How the score is computed</h2>
+        <p style="color:var(--muted);line-height:1.5">
+          The checker assigns points (totalling 100): length (up to 30), lowercase 15, uppercase 15, number 20, special 20.
+          Penalties (common password substrings like "password", "1234", or repeating characters) reduce the score.
+        </p>
+
+        <h3 style="margin-bottom:8px">Quick test examples</h3>
+        <ul style="color:var(--muted)">
+          <li><code>pass</code> → Very Weak (short, missing upper/number/special)</li>
+          <li><code>Password1</code> → Medium/Strong (length=9, has upper+lower+number)</li>
+          <li><code>P@ssw0rd123!</code> → Very Strong (>=12, has all categories)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Elements
+    const pwInput = document.getElementById('password');
+    const meterBar = document.getElementById('meterBar');
+    const strengthLabel = document.getElementById('strengthLabel');
+    const scorePct = document.getElementById('scorePct');
+
+    const criteria = {
+      length: document.getElementById('c_length'),
+      lower:  document.getElementById('c_lower'),
+      upper:  document.getElementById('c_upper'),
+      number: document.getElementById('c_number'),
+      special:document.getElementById('c_special'),
+    };
+
+    // Evaluate on every keystroke
+    pwInput.addEventListener('input', () => {
+      const pw = pwInput.value;
+      const result = evaluatePassword(pw);
+      render(result);
+    });
+
+    // The evaluation function: returns an object with bits of info
+    function evaluatePassword(pw){
+      const scoreObj = { score:0, breakdown:{} };
+      const len = pw.length;
+
+      // 1) length points (0-30)
+      let lengthPoints = 0;
+      if (len >= 12) lengthPoints = 30;
+      else if (len >= 8) lengthPoints = 20;
+      else if (len >= 6) lengthPoints = 10;
+      scoreObj.score += lengthPoints;
+      scoreObj.breakdown.lengthPoints = lengthPoints;
+
+      // 2) presence checks
+      const hasLower = /[a-z]/.test(pw);
+      const hasUpper = /[A-Z]/.test(pw);
+      const hasNumber = /[0-9]/.test(pw);
+      // special characters: includes common punctuation and symbols
+      const hasSpecial = /[!@#$%^&*(),.?":{}|<>_\-\\[\]\/~`+=;']/ .test(pw);
+
+      if (hasLower) scoreObj.score += 15;
+      if (hasUpper) scoreObj.score += 15;
+      if (hasNumber) scoreObj.score += 20;
+      if (hasSpecial) scoreObj.score += 20;
+
+      scoreObj.breakdown.hasLower = hasLower;
+      scoreObj.breakdown.hasUpper = hasUpper;
+      scoreObj.breakdown.hasNumber = hasNumber;
+      scoreObj.breakdown.hasSpecial = hasSpecial;
+
+      // 3) Penalties: common substrings and repeated characters
+      let penalty = 0;
+      const lowered = pw.toLowerCase();
+      const common = ['password','123456','12345678','qwerty','abc123','letmein','111111','1234','admin','passw0rd','iloveyou'];
+      for(const s of common){
+        if (s.length > 2 && lowered.includes(s)) {
+          penalty += 30; // big penalty for any easy/common substring
+        }
+      }
+
+      // repeated same char 3 times in a row (aaa) -> penalty
+      if (/(.)\1\1/.test(pw)) penalty += 10;
+
+      // sequential characters e.g. 1234 or abcd -> small penalty
+      if (/(?:0123|1234|2345|3456|4567|5678|6789|abcd|bcde|cdef|defg|efgh)/i.test(pw)) penalty += 10;
+
+      scoreObj.breakdown.penalty = penalty;
+      scoreObj.score -= penalty;
+
+      // clamp between 0 and 100
+      scoreObj.score = Math.max(0, Math.min(100, Math.round(scoreObj.score)));
+
+      return scoreObj;
+    }
+
+    // Render UI (meter, criteria, text)
+    function render(result){
+      const s = result.score;
+      // meter width
+      meterBar.style.width = s + '%';
+
+      // set color class
+      meterBar.classList.remove('very-weak','weak','medium','strong','very-strong');
+      if (s >= 85) meterBar.classList.add('very-strong');
+      else if (s >= 65) meterBar.classList.add('strong');
+      else if (s >= 45) meterBar.classList.add('medium');
+      else if (s >= 20) meterBar.classList.add('weak');
+      else meterBar.classList.add('very-weak');
+
+      // label text
+      const label = s >= 85 ? 'Very Strong' : s >= 65 ? 'Strong' : s >= 45 ? 'Medium' : s >= 20 ? 'Weak' : 'Very Weak';
+      strengthLabel.textContent = label;
+      scorePct.textContent = s + '%';
+
+      // update criteria visuals
+      toggleCriteria('length', result.breakdown.lengthPoints > 0);
+      toggleCriteria('lower', result.breakdown.hasLower);
+      toggleCriteria('upper', result.breakdown.hasUpper);
+      toggleCriteria('number', result.breakdown.hasNumber);
+      toggleCriteria('special', result.breakdown.hasSpecial);
+
+      // suggestions area
+      const suggestions = document.getElementById('suggestions');
+      const need = [];
+      if (!result.breakdown.hasUpper) need.push('Add an uppercase letter (A–Z).');
+      if (!result.breakdown.hasLower) need.push('Add a lowercase letter (a–z).');
+      if (!result.breakdown.hasNumber) need.push('Add a number (0–9).');
+      if (!result.breakdown.hasSpecial) need.push('Add a special character (e.g. !@#$%).');
+      if (result.breakdown.lengthPoints < 30) need.push('Make it longer (12+ characters for best protection).');
+      if (result.breakdown.penalty && result.breakdown.penalty > 0) need.push('Avoid common words (e.g. "password", "1234") or repeated characters.');
+
+      suggestions.innerHTML = need.length ? ('Suggestions: <ul style="margin:8px 0 0 16px; color:var(--muted)"><li>' + need.join('</li><li>') + '</li></ul>') : '<span style="color:var(--pass)">Great — your password looks strong.</span>';
+    }
+
+    // helper to update criteria DOM
+    function toggleCriteria(name, ok){
+      const el = {
+        length: criteria.length,
+        lower: criteria.lower,
+        upper: criteria.upper,
+        number: criteria.number,
+        special: criteria.special
+      }[name];
+      if (!el) return;
+      el.className = ok ? 'pass' : 'fail';
+      const dot = el.querySelector('.dot');
+      if (dot) {
+        dot.className = 'dot ' + (ok ? 'pass' : 'fail');
+        dot.textContent = ok ? '✓' : '—';
+      } else {
+        // first time: insert dot
+        const newdot = document.createElement('span');
+        newdot.className = 'dot ' + (ok ? 'pass' : 'fail');
+        newdot.textContent = ok ? '✓' : '—';
+        el.insertBefore(newdot, el.firstChild);
+      }
+    }
+
+    // initialize with empty pw (so UI shows initial state)
+    render(evaluatePassword(''));
+  </script>
+</body>
+</html>
