@@ -11,5 +11,4 @@ Open `index.html` in a browser (or use VS Code Live Server).
 - Checklist of criteria
 - Suggestions for improvement
 
-## Author
-Himagnya Vithala — @your-github-himagnya5
+
